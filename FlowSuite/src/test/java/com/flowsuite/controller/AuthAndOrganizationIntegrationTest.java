@@ -425,4 +425,48 @@ class AuthAndOrganizationIntegrationTest {
                 .andExpect(status().isForbidden())
                 .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
     }
+
+    @Test
+    void registrationActivatesAccountImmediatelyWithoutEmailVerificationAndAllowsImmediateLogin() throws Exception {
+        Map<String, String> registerPayload = Map.of(
+                "fullName", "Instant User",
+                "email", "instant.user@flowsuite.io",
+                "password", "StrongPass123!",
+                "organizationName", "Instant Org"
+        );
+
+        MvcResult regResult = mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(registerPayload)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.user.active").value(true))
+                .andExpect(jsonPath("$.user.role").value("OWNER"))
+                .andExpect(jsonPath("$.organization.plan").value("FREE"))
+                .andReturn();
+
+        String regToken = objectMapper.readTree(regResult.getResponse().getContentAsString())
+                .get("accessToken").asString();
+
+        mockMvc.perform(get("/api/v1/auth/me")
+                        .header("Authorization", "Bearer " + regToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.email").value("instant.user@flowsuite.io"))
+                .andExpect(jsonPath("$.user.active").value(true));
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "instant.user@flowsuite.io",
+                                "password", "StrongPass123!"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.user.active").value(true));
+
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(registerPayload)))
+                .andExpect(status().isConflict());
+    }
 }

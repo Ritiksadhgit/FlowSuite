@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -45,6 +46,11 @@ public class EmailService {
         JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
         if (mailSender == null) {
             log.warn("No JavaMailSender bean configured (check MAIL_HOST); skipping email subject='{}'",
+                    template.subject());
+            return false;
+        }
+        if (mailSender instanceof JavaMailSenderImpl senderImpl && !StringUtils.hasText(senderImpl.getHost())) {
+            log.warn("SMTP host is not configured (check MAIL_HOST); skipping email subject='{}'",
                     template.subject());
             return false;
         }

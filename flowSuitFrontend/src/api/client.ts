@@ -156,7 +156,7 @@ export function parseApiError(error: unknown, fallback = 'Something went wrong. 
     if (error.code === 'ERR_NETWORK') {
       return {
         message:
-          'Unable to reach the FlowSuite backend server. Verify it is running and reachable via the configured API proxy.',
+          'Unable to reach the FlowSuite backend server. Please verify the API server is reachable and CORS settings allow this origin.',
         fieldErrors: {},
       }
     }

@@ -11,6 +11,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -105,6 +106,11 @@ class EmailServiceTest {
 
         mailProperties.setEnabled(true);
         when(mailSenderProvider.getIfAvailable()).thenReturn(null);
+        assertThat(emailService.sendEmailSync("alex@acme.com", rendered, null)).isFalse();
+
+        JavaMailSenderImpl blankHostSender = new JavaMailSenderImpl();
+        blankHostSender.setHost("");
+        when(mailSenderProvider.getIfAvailable()).thenReturn(blankHostSender);
         assertThat(emailService.sendEmailSync("alex@acme.com", rendered, null)).isFalse();
     }
 
