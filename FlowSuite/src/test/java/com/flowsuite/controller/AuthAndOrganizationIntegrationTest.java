@@ -34,9 +34,12 @@ import tools.jackson.databind.ObjectMapper;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -375,5 +378,51 @@ class AuthAndOrganizationIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("name", "Unauthorized Rename"))))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void corsPreflightAndRegistrationAllowConfiguredVercelOriginWithoutExposingProtectedRoutes() throws Exception {
+        String vercelOrigin = "https://flow-suite-nu.vercel.app";
+
+        mockMvc.perform(options("/api/v1/auth/register")
+                        .header("Origin", vercelOrigin)
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "Content-Type, Authorization"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", vercelOrigin))
+                .andExpect(header().string("Access-Control-Allow-Methods", containsString("POST")))
+                .andExpect(header().string("Access-Control-Allow-Headers", containsString("Authorization")))
+                .andExpect(header().string("Access-Control-Allow-Headers", containsString("Content-Type")));
+
+        mockMvc.perform(options("/api/v1/projects")
+                        .header("Origin", vercelOrigin)
+                        .header("Access-Control-Request-Method", "GET")
+                        .header("Access-Control-Request-Headers", "Authorization"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", vercelOrigin));
+
+        mockMvc.perform(get("/api/v1/projects")
+                        .header("Origin", vercelOrigin))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("Access-Control-Allow-Origin", vercelOrigin));
+
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .header("Origin", vercelOrigin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "fullName", "Vercel Signup User",
+                                "email", "vercel.signup@flowsuite.io",
+                                "password", "StrongPass123!",
+                                "organizationName", "Vercel Workspace"
+                        ))))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Access-Control-Allow-Origin", vercelOrigin))
+                .andExpect(jsonPath("$.accessToken").isNotEmpty());
+
+        mockMvc.perform(options("/api/v1/auth/register")
+                        .header("Origin", "https://untrusted.example.com")
+                        .header("Access-Control-Request-Method", "POST"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
     }
 }

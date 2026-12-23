@@ -21,7 +21,15 @@ export const tokenStorage = {
   },
 }
 
-const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+function resolveApiBaseUrl(rawUrl?: string): string {
+  const trimmed = rawUrl?.trim().replace(/\/+$/, '')
+  if (!trimmed) {
+    return '/api/v1'
+  }
+  return trimmed.endsWith('/api/v1') ? trimmed : `${trimmed}/api/v1`
+}
+
+const baseURL = resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL)
 
 export const apiClient = axios.create({
   baseURL,
