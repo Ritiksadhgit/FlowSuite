@@ -68,35 +68,48 @@ export function DashboardPage() {
       setLoading(true)
       setErrorMessage(null)
       try {
-        const [healthData, unreadRes] = await Promise.all([
-          organizationApi.getHealth(),
-          notificationApi.getUnreadCount(),
-          refreshProfile(),
-        ])
-
-        if (canViewUsage) {
-          const dashboardData = await usageApi.getDashboard()
-          if (!cancelled) {
-            setUsageDashboard(dashboardData)
-          }
-        } else {
-          const [projPage, taskPage] = await Promise.all([
-            projectApi.list({ page: 0, size: 1 }),
-            taskApi.list({ page: 0, size: 1 }),
+        const [healthResult, unreadResult, profileResult, metricsResult] =
+          await Promise.allSettled([
+            organizationApi.getHealth(),
+            notificationApi.getUnreadCount(),
+            refreshProfile(),
+            canViewUsage
+              ? usageApi.getDashboard()
+              : Promise.all([
+                  projectApi.list({ page: 0, size: 1 }),
+                  taskApi.list({ page: 0, size: 1 }),
+                ]),
           ])
-          if (!cancelled) {
+
+        if (cancelled) return
+
+        if (healthResult.status === 'fulfilled') {
+          setHealth(healthResult.value)
+        }
+        if (unreadResult.status === 'fulfilled') {
+          setUnreadCount(unreadResult.value.unreadCount)
+        }
+        if (metricsResult.status === 'fulfilled') {
+          if (canViewUsage) {
+            setUsageDashboard(metricsResult.value as UsageDashboard)
+          } else {
+            const [projPage, taskPage] = metricsResult.value as [
+              Awaited<ReturnType<typeof projectApi.list>>,
+              Awaited<ReturnType<typeof taskApi.list>>,
+            ]
             setMemberProjectCount(projPage.totalElements)
             setMemberTaskCount(taskPage.totalElements)
           }
+        } else {
+          setErrorMessage(
+            parseApiError(metricsResult.reason, 'Failed to load workspace overview.').message
+          )
         }
 
-        if (!cancelled) {
-          setHealth(healthData)
-          setUnreadCount(unreadRes.unreadCount)
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setErrorMessage(parseApiError(error, 'Failed to load workspace overview.').message)
+        if (profileResult.status === 'rejected' && metricsResult.status === 'fulfilled') {
+          setErrorMessage(
+            parseApiError(profileResult.reason, 'Failed to refresh workspace profile.').message
+          )
         }
       } finally {
         if (!cancelled) {

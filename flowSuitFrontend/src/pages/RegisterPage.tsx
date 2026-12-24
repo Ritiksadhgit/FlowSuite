@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { parseApiError } from '../api/client'
 import { Alert } from '../components/Alert'
@@ -8,6 +8,7 @@ import { useAuth } from '../hooks/useAuth'
 export function RegisterPage() {
   const { register } = useAuth()
   const navigate = useNavigate()
+  const submittingRef = useRef(false)
 
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -37,11 +38,15 @@ export function RegisterPage() {
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
+    if (submittingRef.current) {
+      return
+    }
     setErrorMessage(null)
     if (!validateClientSide()) {
       return
     }
 
+    submittingRef.current = true
     setSubmitting(true)
     try {
       await register({
@@ -56,6 +61,7 @@ export function RegisterPage() {
       setErrorMessage(parsed.message)
       setFieldErrors(parsed.fieldErrors)
     } finally {
+      submittingRef.current = false
       setSubmitting(false)
     }
   }
@@ -77,6 +83,7 @@ export function RegisterPage() {
             placeholder="Alex Morgan"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
+            disabled={submitting}
             required
           />
           {fieldErrors.fullName && <span className="field-error">{fieldErrors.fullName}</span>}
@@ -91,6 +98,7 @@ export function RegisterPage() {
             placeholder="alex@acme.io"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            disabled={submitting}
             required
           />
           {fieldErrors.email && <span className="field-error">{fieldErrors.email}</span>}
@@ -104,6 +112,7 @@ export function RegisterPage() {
             placeholder="Acme Studios"
             value={organizationName}
             onChange={(e) => setOrganizationName(e.target.value)}
+            disabled={submitting}
             required
           />
           {fieldErrors.organizationName && (
@@ -120,6 +129,7 @@ export function RegisterPage() {
             placeholder="Minimum 8 characters"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            disabled={submitting}
             required
           />
           {fieldErrors.password && <span className="field-error">{fieldErrors.password}</span>}

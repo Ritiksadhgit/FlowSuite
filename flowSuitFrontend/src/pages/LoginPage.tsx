@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { parseApiError } from '../api/client'
 import { Alert } from '../components/Alert'
@@ -14,6 +14,7 @@ export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const redirectTo = (location.state as LocationState | null)?.from?.pathname || '/dashboard'
+  const submittingRef = useRef(false)
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -23,8 +24,25 @@ export function LoginPage() {
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
+    if (submittingRef.current) {
+      return
+    }
     setErrorMessage(null)
+
+    const nextErrors: Record<string, string> = {}
+    if (!email.trim().includes('@')) {
+      nextErrors.email = 'Please enter a valid work email address.'
+    }
+    if (!password) {
+      nextErrors.password = 'Password is required.'
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors)
+      return
+    }
+
     setFieldErrors({})
+    submittingRef.current = true
     setSubmitting(true)
 
     try {
@@ -35,6 +53,7 @@ export function LoginPage() {
       setErrorMessage(parsed.message)
       setFieldErrors(parsed.fieldErrors)
     } finally {
+      submittingRef.current = false
       setSubmitting(false)
     }
   }
@@ -56,6 +75,7 @@ export function LoginPage() {
             placeholder="you@company.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            disabled={submitting}
             required
           />
           {fieldErrors.email && <span className="field-error">{fieldErrors.email}</span>}
@@ -75,6 +95,7 @@ export function LoginPage() {
             placeholder="Enter your password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            disabled={submitting}
             required
           />
           {fieldErrors.password && <span className="field-error">{fieldErrors.password}</span>}

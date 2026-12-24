@@ -84,7 +84,10 @@ public class GlobalExceptionHandler {
             DataIntegrityViolationException ex,
             HttpServletRequest request
     ) {
-        return buildResponse(HttpStatus.CONFLICT, "Operation conflicts with an existing resource constraint", request, null);
+        String message = request.getRequestURI() != null && request.getRequestURI().endsWith("/auth/register")
+                ? "An account with this email already exists"
+                : "Operation conflicts with an existing resource constraint";
+        return buildResponse(HttpStatus.CONFLICT, message, request, null);
     }
 
     @ExceptionHandler(BadRequestException.class)

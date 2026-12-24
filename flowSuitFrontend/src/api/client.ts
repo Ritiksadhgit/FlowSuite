@@ -29,6 +29,8 @@ function resolveApiBaseUrl(rawUrl?: string): string {
   return trimmed.endsWith('/api/v1') ? trimmed : `${trimmed}/api/v1`
 }
 
+const REQUEST_TIMEOUT_MS = 60000
+
 const baseURL = resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL)
 
 export const apiClient = axios.create({
@@ -36,7 +38,7 @@ export const apiClient = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 15000,
+  timeout: REQUEST_TIMEOUT_MS,
 })
 
 interface RetryableRequestConfig extends InternalAxiosRequestConfig {
@@ -115,9 +117,11 @@ apiClient.interceptors.response.use(
       isRefreshing = true
 
       try {
-        const { data } = await axios.post<AuthResponse>(`${baseURL}/auth/refresh`, {
-          refreshToken,
-        })
+        const { data } = await axios.post<AuthResponse>(
+          `${baseURL}/auth/refresh`,
+          { refreshToken },
+          { timeout: REQUEST_TIMEOUT_MS }
+        )
         tokenStorage.setTokens(data.accessToken, data.refreshToken)
         flushPendingQueue(null, data.accessToken)
         originalRequest.headers.Authorization = `Bearer ${data.accessToken}`
@@ -151,6 +155,13 @@ export function parseApiError(error: unknown, fallback = 'Something went wrong. 
         message: resolvedMessage,
         fieldErrors: data.validationErrors ?? {},
         status: data.status ?? error.response?.status,
+      }
+    }
+    if (error.code === 'ECONNABORTED') {
+      return {
+        message:
+          'The FlowSuite backend took too long to respond (it may be waking up). Please wait a few seconds and try again.',
+        fieldErrors: {},
       }
     }
     if (error.code === 'ERR_NETWORK') {

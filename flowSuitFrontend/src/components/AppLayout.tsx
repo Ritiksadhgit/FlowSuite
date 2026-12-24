@@ -42,8 +42,12 @@ export function AppLayout() {
 
   const handleLogout = async () => {
     setLoggingOut(true)
-    await logout()
-    navigate('/login', { replace: true })
+    try {
+      await logout()
+      navigate('/login', { replace: true })
+    } finally {
+      setLoggingOut(false)
+    }
   }
 
   const closeSidebar = () => setSidebarOpen(false)
